@@ -46,3 +46,32 @@
 | 3V3      | Power 3.3V  | -          | Sensores AS7265x               |
 | 5V       | Power 5V    | -          | Driver BTS7960 (VCC)           |
 | GND      | Ground      | -          | Común a todos                  |
+
+´´´
+
+// ===== MOTORES PASO A PASO =====
+#define MOTOR1_DIR_PIN    1
+#define MOTOR1_STEP_PIN   2
+#define MOTOR2_DIR_PIN    3
+#define MOTOR2_STEP_PIN   4
+
+// ===== LIMIT SWITCHES =====
+#define LIMIT_SWITCH_1    5  // Interrupción
+#define LIMIT_SWITCH_2    6  // Interrupción
+
+// ===== DRIVER BTS7960 (MOTOR DC) =====
+#define MOTOR_DC_RPWM     7   // PWM Forward
+#define MOTOR_DC_LPWM     15  // PWM Reverse
+#define MOTOR_DC_R_EN     16  // Enable Right
+#define MOTOR_DC_L_EN     17  // Enable Left
+
+// ===== SENSOR NPK (UART2) =====
+#define NPK_TX_PIN        18
+#define NPK_RX_PIN        8
+#define NPK_UART_NUM      UART_NUM_2
+
+// ===== SENSOR AS7265X (I2C) =====
+#define AS7265X_SDA       9
+#define AS7265X_SCL       10
+#define AS7265X_I2C_ADDR  0x49
+´´´
