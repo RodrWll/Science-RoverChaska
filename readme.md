@@ -20,30 +20,31 @@
 
 
 
-# ESP32-S3-DevKitC-1
+## ESP32-S3-DevKitC-1 - Disposición de Pines
 
-LADO IZQUIERDO:                    LADO DERECHO:
-┌─────────────────┐               ┌─────────────────┐
-│ 3V3             │               │ GND             │
-│ 3V3 ← R_EN      │               │ GPIO43          │
-│ RST             │               │ GPIO44          │
-│ GPIO4           │               │ GPIO1  ← M2_DIR │
-│ GPIO5           │               │ GPIO2  ← M2_STEP│
-│ GPIO6  ← M1_DIR │               │ GPIO42 ← LIMIT2 │
-│ GPIO7  ← M1_STEP│               │ GPIO41          │
-│ GPIO15 ← LIMIT1 │               │ GPIO40          │
-│ GPIO16          │               │ GPIO39          │
-│ GPIO17 ← NPK_TX │               │ GPIO38          │
-│ GPIO18 ← NPK_RX │               │ GPIO37          │
-│ GPIO8  ← RPWM   │               │ GPIO36          │
-│ GPIO3  ← LPWM   │               │ GPIO35          │
-│ GPIO46          │               │ GPIO0           │
-│ GPIO9  ← SDA    │               │ GPIO45          │
-│ GPIO10 ← SCL    │               │ GPIO48          │
-│ GPIO11          │               │ GPIO47          │
-│ GPIO12          │               │ GPIO21          │
-│ GPIO13          │               │ GPIO20          │
-│ GPIO14          │               │ GPIO19          │
-│ 5V              │               │ GND             │
-│ GND             │               │ GND             │
-└─────────────────┘               └─────────────────┘
+### Vista General del Desarrollo
+
+| LADO IZQUIERDO | LADO DERECHO |
+|---|---|
+| 3V3 | GND |
+| 3V3 ← R_EN | GPIO43 |
+| RST | GPIO44 |
+| GPIO4 | GPIO1 ← M2_DIR |
+| GPIO5 | GPIO2 ← M2_STEP |
+| GPIO6 ← M1_DIR | GPIO42 ← LIMIT2 |
+| GPIO7 ← M1_STEP | GPIO41 |
+| GPIO15 ← LIMIT1 | GPIO40 |
+| GPIO16 | GPIO39 |
+| GPIO17 ← NPK_TX | GPIO38 |
+| GPIO18 ← NPK_RX | GPIO37 |
+| GPIO8 ← RPWM | GPIO36 |
+| GPIO3 ← LPWM | GPIO35 |
+| GPIO46 | GPIO0 |
+| GPIO9 ← SDA | GPIO45 |
+| GPIO10 ← SCL | GPIO48 |
+| GPIO11 | GPIO47 |
+| GPIO12 | GPIO21 |
+| GPIO13 | GPIO20 |
+| GPIO14 | GPIO19 |
+| 5V | GND |
+| GND | GND |
