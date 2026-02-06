@@ -2,11 +2,11 @@
 #include <AccelStepper.h>
 
 // ===== PINES =====
-#define STEP_PIN 6
-#define DIR_PIN  7
+#define STEP_PIN 5
+#define DIR_PIN  4
 
 // ===== CONFIGURACIÓN =====
-#define MAX_SPEED     500   // steps/s
+#define MAX_SPEED     1500   // steps/s
 #define ACCELERATION  10    // steps/s^2
 
 // Driver tipo STEP/DIR
@@ -16,7 +16,7 @@ void setup() {
   Serial.begin(115200);
 
   motor.setMaxSpeed(MAX_SPEED);
-  //motor.setAcceleration(ACCELERATION);
+  motor.setAcceleration(999);
   //motor.setCurrentPosition(0);
 
   Serial.println("Motor listo.");
