@@ -1,22 +1,23 @@
 # Tabla de Asignación de Pines - Science Rover Chaska
 
-| GPIO    | FUNCIÓN           | PERIFÉRICO   | NOTAS               |
-|---------|-------------------|--------------|---------------------|
-| GPIO 1  | Motor 2 - DIR     | Digital Out  | -                   |
-| GPIO 2  | Motor 2 - STEP    | Digital Out  | Puede usar PWM      |
-| GPIO 3  | LPWM (Reverse)    | PWM Out      | 1-20 kHz            |
-| GPIO 6  | Motor 1 - DIR     | Digital Out  | -                   |
-| GPIO 7  | Motor 1 - STEP    | Digital Out  | Puede usar PWM      |
-| GPIO 8  | RPWM (Forward)    | PWM Out      | 1-20 kHz            |
-| GPIO 9  | I2C0 SDA          | I2C Data     | Pull-up 4.7kΩ       |
-| GPIO 10 | I2C0 SCL          | I2C Clock    | Pull-up 4.7kΩ       |
-| GPIO 15 | Limit Switch 1    | Digital In   | Pull-down externo   |
-| GPIO 17 | UART2 TX          | UART2 TX     | Sensor NPK          |
-| GPIO 18 | UART2 RX          | UART2 RX     | Sensor NPK          |
-| GPIO 42 | Limit Switch 2    | Digital In   | Pull-down externo   |
-| 3V3     | R_EN + L_EN       | Digital Out  | Conectar directo    |
-| 5V      | Power (BTS7960)   | -            | Driver motor DC     |
-| GND     | Ground            | -            | Común a todos       |
+| GPIO | Función | Periférico | Notas |
+|------|---------|------------|-------|
+| GPIO 4 | Motor 1 - DIR | Stepper | |
+| GPIO 5 | Motor 1 - STEP | Stepper | |
+| GPIO 6 | Motor 2 - DIR | Stepper | |
+| GPIO 7 | Motor 2 - STEP | Stepper | |
+| GPIO 8 | RS485 DE/RE | Control Flujo | Unir pines DE y RE aquí |
+| GPIO 9 | I2C0 SDA | Pantalla/Sensor | Pull-up 4.7kΩ necesario |
+| GPIO 10 | I2C0 SCL | Pantalla/Sensor | Pull-up 4.7kΩ necesario |
+| GPIO 11 | RPWM (Fwd) | Motor DC | Libre de logs de arranque |
+| GPIO 12 | LPWM (Rev) | Motor DC | Libre de logs de arranque |
+| GPIO 15 | Limit Switch 1 | Final Carrera | Libre de JTAG |
+| GPIO 16 | Limit Switch 2 | Final Carrera | Libre de JTAG |
+| GPIO 17 | UART2 TX | Sensor NPK | Conectar a DI del módulo RS485 |
+| GPIO 18 | UART2 RX | Sensor NPK | Conectar a RO del módulo RS485 |
+
+
+
 
 
 
@@ -24,27 +25,27 @@
 
 ### Vista General del Desarrollo
 
-| LADO IZQUIERDO | LADO DERECHO |
-|---|---|
-| 3V3 | GND |
-| 3V3 ← R_EN | GPIO43 |
-| RST | GPIO44 |
-| GPIO4 | GPIO1 ← M2_DIR |
-| GPIO5 | GPIO2 ← M2_STEP |
-| GPIO6 ← M1_DIR | GPIO42 ← LIMIT2 |
-| GPIO7 ← M1_STEP | GPIO41 |
-| GPIO15 ← LIMIT1 | GPIO40 |
-| GPIO16 | GPIO39 |
-| GPIO17 ← NPK_TX | GPIO38 |
-| GPIO18 ← NPK_RX | GPIO37 |
-| GPIO8 ← RPWM | GPIO36 |
-| GPIO3 ← LPWM | GPIO35 |
-| GPIO46 | GPIO0 |
-| GPIO9 ← SDA | GPIO45 |
-| GPIO10 ← SCL | GPIO48 |
-| GPIO11 | GPIO47 |
-| GPIO12 | GPIO21 |
-| GPIO13 | GPIO20 |
-| GPIO14 | GPIO19 |
-| 5V | GND |
-| GND | GND |
+| LADO IZQUIERDO (Pin / Función) | LADO DERECHO (Pin / Función) |
+|--------------------------------|------------------------------|
+| 3V3 (Alimentación) | GND (Tierra) |
+| 3V3 (Alimentación) | GPIO 43 (TX0 - USB Log) |
+| RST (Reset) | GPIO 44 (RX0 - USB Log) |
+| GPIO 4 → Motor 1 - DIR | GPIO 1 |
+| GPIO 5 → Motor 1 - STEP | GPIO 2 |
+| GPIO 6 → Motor 2 - DIR | GPIO 42 |
+| GPIO 7 → Motor 2 - STEP | GPIO 41 |
+| GPIO 15 → Limit Switch 1 | GPIO 40 |
+| GPIO 16 → Limit Switch 2 | GPIO 39 |
+| GPIO 17 → UART2 TX (Sensor NPK) | GPIO 38 (RGB LED) |
+| GPIO 18 → UART2 RX (Sensor NPK) | GPIO 37 |
+| GPIO 8 → RS485 DE/RE (Control) | GPIO 36 |
+| GPIO 3 (Strapping - No usar) | GPIO 35 |
+| GPIO 46 (Log - No usar) | GPIO 0 (Boot - Botón) |
+| GPIO 9 → I2C SDA (Pantalla) | GPIO 45 |
+| GPIO 10 → I2C SCL (Pantalla) | GPIO 48 |
+| GPIO 11 → Motor DC (RPWM) | GPIO 47 |
+| GPIO 12 → Motor DC (LPWM) | GPIO 21 |
+| GPIO 13 (Libre) | GPIO 20 (USB D+) |
+| GPIO 14 (Libre) | GPIO 19 (USB D-) |
+| 5V (Entrada/Salida 5V) | GND (Tierra) |
+| GND (Tierra) | GND (Tierra) |
