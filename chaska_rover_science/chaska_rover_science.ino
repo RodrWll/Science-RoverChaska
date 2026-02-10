@@ -139,6 +139,14 @@ struct SystemState
     bool emergencyStop;
 };
 
+// ----- Estructura para datos crudos del espectrómetro (18 canales) -----
+struct SpectroRawData
+{
+    float ch410, ch435, ch460, ch485, ch510, ch535; // VIS (AS72651)
+    float ch560, ch585, ch610, ch645, ch680, ch705; // VIS-NIR (AS72652)
+    float ch730, ch760, ch810, ch860, ch900, ch940; // NIR (AS72653)
+};
+
 SystemState state;
 
 // ----- Objetos de hardware -----
@@ -1365,14 +1373,7 @@ bool spectro_readNDVI(float &ndvi, float &reNdvi, float &chl)
     return true;
 }
 
-// ----- Lectura de canales crudos (18 canales) -----
-struct SpectroRawData
-{
-    float ch410, ch435, ch460, ch485, ch510, ch535; // VIS (AS72651)
-    float ch560, ch585, ch610, ch645, ch680, ch705; // VIS-NIR (AS72652)
-    float ch730, ch760, ch810, ch860, ch900, ch940; // NIR (AS72653)
-};
-
+// ----- Lectura de datos crudos del espectrómetro (18 canales) -----
 bool spectro_readRaw(SpectroRawData &data)
 {
     if (!spectroAvailable)
