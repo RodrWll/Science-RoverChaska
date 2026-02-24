@@ -1,14 +1,14 @@
 #include <Arduino.h>
 
 // ===== PINES BTS7960 =====
-#define RPWM_PIN 7  // Forward (adelante)
-#define LPWM_PIN 15 // Reverse (reversa)
+#define RPWM_PIN 11  // Forward (adelante)
+#define LPWM_PIN 12 // Reverse (reversa)
 
 // ===== CONFIGURACIÓN PWM =====
 #define PWM_FREQ 5000    // Frecuencia PWM en Hz (1-20 kHz)
 #define PWM_RESOLUTION 8 // 8 bits = 0-255
 
-// ===== VARIABLES =====
+// ===== VARIABL  ES =====
 int currentSpeed = 0; // -255 a 255 (negativo=reversa, positivo=adelante)
 
 void setup()

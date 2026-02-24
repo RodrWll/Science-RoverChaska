@@ -1,14 +1,3 @@
-/*
- * ══════════════════════════════════════════════════════════════
- *  SCIENCE ROVER CHASKA - Firmware Integrado
- *  ESP32-S3 | Sensores NPK + AS7265X | Actuadores DC + Steppers
- * ══════════════════════════════════════════════════════════════
- *  Autor: RodrWll
- *  Fecha: 2026-02-10
- *  MCU: ESP32-S3
- * ══════════════════════════════════════════════════════════════
- */
-
 #include <Arduino.h>
 #include <Wire.h>
 #include <FastAccelStepper.h>
@@ -34,7 +23,7 @@
 
 // ===== PINES - RS485 (Sensor NPK) =====
 #define RS485_TX_PIN 17   // UART2 TX → DI módulo RS485
-#define RS485_RX_PIN 18   // UART2 RX ← RO módulo RS485
+#define RS485_RX_PIN 18   // UART2 RX ← RO módulo RS485 
 #define RS485_DE_RE_PIN 8 // Control flujo DE+RE
 
 // ===== PINES - I2C (AS7265X) =====
@@ -47,13 +36,22 @@
 #define STEPS_PER_MM (STEPS_PER_REV / MM_PER_REV) // 25 steps/mm
 
 // ===== LÍMITES Y VELOCIDADES - STEPPERS =====
-#define MAX_TRAVEL_MM 160.0f   // Límite máximo de recorrido (16 cm)
-#define DEFAULT_SPEED_MM 10.0f // Velocidad por defecto (mm/s)
+#define MAX_TRAVEL_DEPTH_MM 160.0f      // Límite máximo DEPTH (16 cm)
+#define MAX_TRAVEL_PLATFORM_MM 260.0f   // Límite máximo PLATFORM (26 cm)
+#define DEFAULT_SPEED_MM 40.0f // Velocidad por defecto (mm/s)
 #define MAX_SPEED_MM 100.0f    // Velocidad máxima (mm/s)
 #define MIN_SPEED_MM 1.0f      // Velocidad mínima (mm/s)
-#define DEFAULT_ACCEL_MM 50.0f // Aceleración por defecto (mm/s²)
-#define HOMING_SPEED_MM 5.0f   // Velocidad de homing (mm/s)
-#define HOMING_BACKOFF_MM 2.0f // Retroceso después de tocar limit switch
+#define DEFAULT_ACCEL_MM 200.0f // Aceleración por defecto (mm/s²)
+#define HOMING_SPEED_MM 18.5f   // Velocidad de homing (mm/s)
+#define HOMING_BACKOFF_MM 25.0f // Retroceso después de tocar limit switch
+#define HOMING_RELEASE_MM 5.0f  // Retroceso final para liberar el switch
+
+// ───── VARIABLES GLOBALES (agregar al inicio) ─────
+volatile bool lastDepthLimitState = false;
+volatile bool lastPlatformLimitState = false;
+volatile unsigned long lastDepthLimitTime = 0;
+volatile unsigned long lastPlatformLimitTime = 0;
+#define DEBOUNCE_DELAY_MS 200  // 200ms entre eventos válidos
 
 // ===== CONFIGURACIÓN PWM - MOTOR DC =====
 #define DC_PWM_FREQ 5000    // Frecuencia PWM (Hz)
@@ -125,6 +123,8 @@ struct SystemState
     // --- Limit Switches ---
     volatile bool depthLimitHit;
     volatile bool platformLimitHit;
+    volatile bool depthLimitNeedsStop;    // ISR pide stop; se ejecuta en loop()
+    volatile bool platformLimitNeedsStop; // ISR pide stop; se ejecuta en loop()
     bool depthLimitNotified;
     bool platformLimitNotified;
 
@@ -262,6 +262,8 @@ void initSystemState()
     // Limit switches
     state.depthLimitHit = false;
     state.platformLimitHit = false;
+    state.depthLimitNeedsStop = false;
+    state.platformLimitNeedsStop = false;
     state.depthLimitNotified = false;
     state.platformLimitNotified = false;
 
@@ -376,6 +378,9 @@ void depth_init()
         drillStepper->setDirectionPin(DRILL_DIR_PIN);
         drillStepper->setSpeedInHz(mmToSteps(DEFAULT_SPEED_MM));
         drillStepper->setAcceleration(mmToSteps(DEFAULT_ACCEL_MM));
+
+        // drillStepper->setSpeedInHz(1000);
+        // drillStepper->setAcceleration(5000);
         drillStepper->setCurrentPosition(0);
     }
 }
@@ -400,7 +405,7 @@ float depth_getPos()
 // ----- Verificar si la posición destino está dentro de los límites -----
 bool depth_checkLimits(float targetMm)
 {
-    return (targetMm >= 0.0f && targetMm <= MAX_TRAVEL_MM);
+    return (targetMm >= 0.0f && targetMm <= MAX_TRAVEL_DEPTH_MM);
 }
 
 // ----- Movimiento absoluto -----
@@ -466,7 +471,7 @@ bool depth_jogDown()
 
     // Limitar jog al máximo recorrido
     depth_applyDynamics();
-    long limitSteps = mmToSteps(MAX_TRAVEL_MM);
+    long limitSteps = mmToSteps(MAX_TRAVEL_DEPTH_MM);
     drillStepper->moveTo(limitSteps);
 
     state.depthState = STEPPER_JOGGING;
@@ -521,7 +526,7 @@ void depth_zero()
 
 // ----- Detener inmediatamente -----
 void depth_forceStop()
-{
+{ 
     if (!drillStepper)
         return;
     drillStepper->forceStop();
@@ -545,13 +550,15 @@ void depth_startHoming()
         state.depthState = STEPPER_HOMING_BACKOFF;
         long backoffSteps = mmToSteps(HOMING_BACKOFF_MM);
         drillStepper->move(-backoffSteps); // Retroceder (negativo)
+        Serial.println("Depth homing: switch already pressed, backing off first");
     }
     else
     {
         state.depthState = STEPPER_HOMING_SEEK;
         // Mover en positivo hacia el limit switch (largo recorrido)
-        long seekSteps = mmToSteps(MAX_TRAVEL_MM + 20.0f);
+        long seekSteps = mmToSteps(MAX_TRAVEL_DEPTH_MM + 20.0f);
         drillStepper->move(seekSteps);
+        Serial.println("Depth homing: seeking limit switch");
     }
 
     state.depthLimitHit = false;
@@ -611,8 +618,26 @@ void depth_updateHoming()
             drillStepper->forceStop();
             delay(50);
 
-            // ¡HOME encontrado!
+            // Establecer punto de contacto como origen temporal
             drillStepper->setCurrentPosition(0);
+            
+            // Retroceder para liberar el switch (5mm)
+            long releaseSteps = mmToSteps(HOMING_RELEASE_MM);
+            drillStepper->setSpeedInHz(mmToSteps(HOMING_SPEED_MM));
+            drillStepper->move(-releaseSteps);
+            
+            // Esperar a que termine el retroceso
+            while (drillStepper->isRunning())
+            {
+                delay(10);
+            }
+            
+            delay(50);
+            
+            // Ahora establecer la posición liberada como origen (0mm)
+            // El origen lógico está 5mm ANTES del switch físico
+            drillStepper->setCurrentPosition(0);
+            
             state.depthHomed = true;
             state.depthState = STEPPER_IDLE;
             state.depthTarget = 0.0f;
@@ -710,7 +735,7 @@ float platform_getPos()
 
 bool platform_checkLimits(float targetMm)
 {
-    return (targetMm >= 0.0f && targetMm <= MAX_TRAVEL_MM);
+    return (targetMm >= 0.0f && targetMm <= MAX_TRAVEL_PLATFORM_MM);
 }
 
 bool platform_moveAbs(float targetMm)
@@ -772,7 +797,7 @@ bool platform_jogDown()
         return false;
 
     platform_applyDynamics();
-    long limitSteps = mmToSteps(MAX_TRAVEL_MM);
+    long limitSteps = mmToSteps(MAX_TRAVEL_PLATFORM_MM);
     platformStepper->moveTo(limitSteps);
 
     state.platformState = STEPPER_JOGGING;
@@ -851,7 +876,7 @@ void platform_startHoming()
     {
         state.platformState = STEPPER_HOMING_SEEK;
         // Mover en negativo hacia el limit switch
-        long seekSteps = mmToSteps(MAX_TRAVEL_MM + 20.0f);
+        long seekSteps = mmToSteps(MAX_TRAVEL_PLATFORM_MM + 20.0f);
         platformStepper->move(-seekSteps);
     }
 
@@ -894,7 +919,7 @@ void platform_updateHoming()
 
             state.platformState = STEPPER_HOMING_FINE;
             state.platformLimitHit = false;
-            platformStepper->setSpeedInHz(mmToSteps(HOMING_SPEED_MM / 2.0f));
+            platformStepper->setSpeedInHz(mmToSteps(HOMING_SPEED_MM / 1.1f));
             // Aproximación fina en negativo
             long fineSteps = mmToSteps(HOMING_BACKOFF_MM + 5.0f);
             platformStepper->move(-fineSteps);
@@ -907,7 +932,26 @@ void platform_updateHoming()
             platformStepper->forceStop();
             delay(50);
 
+            // Establecer punto de contacto como origen temporal
             platformStepper->setCurrentPosition(0);
+            
+            // Retroceder para liberar el switch (5mm en dirección positiva)
+            long releaseSteps = mmToSteps(HOMING_RELEASE_MM);
+            platformStepper->setSpeedInHz(mmToSteps(HOMING_SPEED_MM));
+            platformStepper->move(releaseSteps);  // Positivo = alejarse del switch
+            
+            // Esperar a que termine el retroceso
+            while (platformStepper->isRunning())
+            {
+                delay(10);
+            }
+            
+            delay(50);
+            
+            // Ahora establecer la posición liberada como origen (0mm)
+            // El origen lógico está 5mm DESPUÉS del switch físico
+            platformStepper->setCurrentPosition(0);
+            
             state.platformHomed = true;
             state.platformState = STEPPER_IDLE;
             state.platformTarget = 0.0f;
@@ -967,41 +1011,46 @@ void platform_checkMoveDone()
 // ───────────────────────────────────────────────────────────────
 
 // ISR para limit switch del DRILL (GPIO 15)
+// IMPORTANTE: Solo setear flags. NO llamar métodos de librería desde ISR —
+// FastAccelStepper no está en IRAM y causa panic si se llama desde aquí.
+// El stop real se ejecuta en limitSwitches_checkNotify() desde el loop().
 void IRAM_ATTR isr_drillLimit()
 {
-    state.depthLimitHit = true;
-
-    // Si NO estamos en homing, detener motor inmediatamente (seguridad)
-    if (state.depthState != STEPPER_HOMING_SEEK &&
-        state.depthState != STEPPER_HOMING_BACKOFF &&
-        state.depthState != STEPPER_HOMING_FINE)
+    bool currentState = digitalRead(DRILL_LIMIT_PIN);
+    unsigned long now = millis();
+    
+    // Solo procesar si:
+    // 1. El estado cambió de LOW a HIGH (flanco real)
+    // 2. Han pasado al menos DEBOUNCE_DELAY_MS desde último evento
+    if (currentState && !lastDepthLimitState && (now - lastDepthLimitTime >= DEBOUNCE_DELAY_MS))
     {
-        if (drillStepper)
-        {
-            drillStepper->forceStopAndNewPosition(drillStepper->getCurrentPosition());
-        }
-        state.depthState = STEPPER_IDLE;
-        state.depthWasBusy = false;
+        lastDepthLimitTime = now;
+        state.depthLimitHit = true;
+        state.depthLimitNeedsStop = (state.depthState != STEPPER_HOMING_SEEK &&
+                                      state.depthState != STEPPER_HOMING_BACKOFF &&
+                                      state.depthState != STEPPER_HOMING_FINE);
     }
+    
+    lastDepthLimitState = currentState;
 }
 
-// ISR para limit switch del PLATFORM (GPIO 16)
 void IRAM_ATTR isr_platformLimit()
 {
-    state.platformLimitHit = true;
-
-    if (state.platformState != STEPPER_HOMING_SEEK &&
-        state.platformState != STEPPER_HOMING_BACKOFF &&
-        state.platformState != STEPPER_HOMING_FINE)
+    bool currentState = digitalRead(PLATFORM_LIMIT_PIN);
+    unsigned long now = millis();
+    
+    if (currentState && !lastPlatformLimitState && (now - lastPlatformLimitTime >= DEBOUNCE_DELAY_MS))
     {
-        if (platformStepper)
-        {
-            platformStepper->forceStopAndNewPosition(platformStepper->getCurrentPosition());
-        }
-        state.platformState = STEPPER_IDLE;
-        state.platformWasBusy = false;
+        lastPlatformLimitTime = now;
+        state.platformLimitHit = true;
+        state.platformLimitNeedsStop = (state.platformState != STEPPER_HOMING_SEEK &&
+                                         state.platformState != STEPPER_HOMING_BACKOFF &&
+                                         state.platformState != STEPPER_HOMING_FINE);
     }
+    
+    lastPlatformLimitState = currentState;
 }
+
 
 // Inicializar limit switches con interrupciones
 void limitSwitches_init()
@@ -1019,6 +1068,19 @@ void limitSwitches_init()
 void limitSwitches_checkNotify()
 {
     // DRILL limit switch
+    // Stop pedido por ISR — se ejecuta aquí (fuera de ISR) para poder llamar
+    // métodos de librería que no están en IRAM
+    if (state.depthLimitNeedsStop)
+    {
+        state.depthLimitNeedsStop = false;
+        if (drillStepper)
+        {
+            drillStepper->forceStopAndNewPosition(drillStepper->getCurrentPosition());
+        }
+        state.depthState = STEPPER_IDLE;
+        state.depthWasBusy = false;
+    }
+
     if (state.depthLimitHit && !state.depthLimitNotified)
     {
         // Solo notificar si NO estamos en homing (el homing maneja su propio evento)
@@ -1043,7 +1105,18 @@ void limitSwitches_checkNotify()
         state.depthLimitHit = false;
     }
 
-    // PLATFORM limit switch (misma lógica)
+    // PLATFORM limit switch
+    if (state.platformLimitNeedsStop)
+    {
+        state.platformLimitNeedsStop = false;
+        if (platformStepper)
+        {
+            platformStepper->forceStopAndNewPosition(platformStepper->getCurrentPosition());
+        }
+        state.platformState = STEPPER_IDLE;
+        state.platformWasBusy = false;
+    }
+
     if (state.platformLimitHit && !state.platformLimitNotified)
     {
         if (state.platformState != STEPPER_HOMING_SEEK &&
@@ -2216,7 +2289,7 @@ void setup()
     Serial.printf("│  Steps/rev:       %d                        │\r\n", STEPS_PER_REV);
     Serial.printf("│  mm/rev:          %.1f                       │\r\n", MM_PER_REV);
     Serial.printf("│  Steps/mm:        %.1f                      │\r\n", STEPS_PER_MM);
-    Serial.printf("│  Max recorrido:   %.0f mm                  │\r\n", MAX_TRAVEL_MM);
+    Serial.printf("│  Max Depth:       %.0f mm  Platform: %.0f mm│\r\n", MAX_TRAVEL_DEPTH_MM, MAX_TRAVEL_PLATFORM_MM);
     Serial.printf("│  Vel. defecto:    %.1f mm/s                │\r\n", DEFAULT_SPEED_MM);
     Serial.printf("│  Aceleración:     %.1f mm/s²               │\r\n", DEFAULT_ACCEL_MM);
     Serial.printf("│  Vel. homing:     %.1f mm/s                 │\r\n", HOMING_SPEED_MM);
