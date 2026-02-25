@@ -42,9 +42,9 @@
 #define MAX_SPEED_MM 100.0f    // Velocidad máxima (mm/s)
 #define MIN_SPEED_MM 1.0f      // Velocidad mínima (mm/s)
 #define DEFAULT_ACCEL_MM 200.0f // Aceleración por defecto (mm/s²)
-#define HOMING_SPEED_MM 18.5f   // Velocidad de homing (mm/s)
-#define HOMING_BACKOFF_MM 25.0f // Retroceso después de tocar limit switch
-#define HOMING_RELEASE_MM 5.0f  // Retroceso final para liberar el switch
+#define HOMING_SPEED_MM 22.5f   // Velocidad de homing (mm/s)
+#define HOMING_BACKOFF_MM 20.0f // Retroceso después de tocar limit switch
+#define HOMING_RELEASE_MM 7.5f  // Retroceso final para liberar el switch
 
 // ───── VARIABLES GLOBALES (agregar al inicio) ─────
 volatile bool lastDepthLimitState = false;
@@ -395,11 +395,12 @@ void depth_applyDynamics()
 }
 
 // ----- Posición actual en mm -----
+// Negamos porque positivo físico = subir; lógicamente 0=TOP, positivo=bajar
 float depth_getPos()
 {
     if (!drillStepper)
         return 0.0f;
-    return stepsToMm(drillStepper->getCurrentPosition());
+    return -stepsToMm(drillStepper->getCurrentPosition());
 }
 
 // ----- Verificar si la posición destino está dentro de los límites -----
@@ -428,7 +429,7 @@ bool depth_moveAbs(float targetMm)
 
     depth_applyDynamics();
     long targetSteps = mmToSteps(targetMm);
-    drillStepper->moveTo(targetSteps);
+    drillStepper->moveTo(-targetSteps); // Negativo = bajar físicamente
 
     state.depthTarget = targetMm;
     state.depthState = STEPPER_MOVING_ABS;
@@ -454,7 +455,7 @@ bool depth_moveRel(float deltaMm)
 
     depth_applyDynamics();
     long deltaSteps = mmToSteps(deltaMm);
-    drillStepper->move(deltaSteps);
+    drillStepper->move(-deltaSteps); // Negativo = bajar físicamente
 
     state.depthTarget = targetMm;
     state.depthState = STEPPER_MOVING_REL;
@@ -472,7 +473,7 @@ bool depth_jogDown()
     // Limitar jog al máximo recorrido
     depth_applyDynamics();
     long limitSteps = mmToSteps(MAX_TRAVEL_DEPTH_MM);
-    drillStepper->moveTo(limitSteps);
+    drillStepper->moveTo(-limitSteps); // Negativo = bajar físicamente
 
     state.depthState = STEPPER_JOGGING;
     state.depthWasBusy = true;
@@ -605,7 +606,7 @@ void depth_updateHoming()
             // Aproximación fina: avanzar lento hacia limit switch
             state.depthState = STEPPER_HOMING_FINE;
             state.depthLimitHit = false;
-            drillStepper->setSpeedInHz(mmToSteps(HOMING_SPEED_MM / 2.0f));
+            drillStepper->setSpeedInHz(mmToSteps(HOMING_SPEED_MM / 1.15f));
             long fineSteps = mmToSteps(HOMING_BACKOFF_MM + 5.0f);
             drillStepper->move(fineSteps);
         }
