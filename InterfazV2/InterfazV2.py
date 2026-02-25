@@ -252,7 +252,7 @@ class ChaskaApp(ctk.CTk):
         # ── State tracking ──
         self._depth_homed = False
         self._platform_homed = False
-        self._drill_on = False
+        self._drill_is_on = False
         self._drill_dir = "OFF"
         self._sensor_polling = False
         self._sensor_poll_job = None
@@ -945,7 +945,7 @@ class ChaskaApp(ctk.CTk):
         for p, btn in self._drill_speed_btns.items():
             btn.configure(fg_color=COLOR_BLUE if p == pct else COLOR_ACCENT)
         # If drill is currently running, update speed live
-        if self._drill_on:
+        if self._drill_is_on:
             self._send_async(f"CMD:DRILL:SPEED:{pct}")
 
     def _drill_on(self):
@@ -985,9 +985,9 @@ class ChaskaApp(ctk.CTk):
         self._send_async("CMD:DRILL:OFF", callback=_on_response)
 
     def _update_drill_status(self, state_str: str, direction: str, speed: int):
-        self._drill_on = (state_str == "ON")
+        self._drill_is_on = (state_str == "ON")
         self._drill_dir = direction
-        if self._drill_on:
+        if self._drill_is_on:
             self.lbl_drill_status.configure(text="ON", text_color=COLOR_GREEN)
             dir_color = COLOR_ORANGE if direction == "REV" else COLOR_GREEN
             self.lbl_drill_dir.configure(
